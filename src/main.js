@@ -1,6 +1,7 @@
 // FaceAcid — app wiring: modes, learn flow, profiles, visuals.
 import { PARAMS, PARAM_IDS, PATTERN_PARAM_IDS, defaultParams, toValue, clamp01 } from './params.js';
-import { FEATURES } from './face/feature-names.js';
+import { INPUTS, INPUT_COUNT, FACE_COUNT } from './inputs.js';
+import { BodyExtractor, defaultBodyMap } from './body/body-features.js';
 import { AcidEngine } from './audio/engine.js';
 import { AcidGenerator } from './gen/pattern.js';
 import { Autopilot, SCENES } from './gen/autopilot.js';
@@ -25,12 +26,26 @@ const FACE_HINTS = [
   'grin with your head turned to the side',
   'an “ooh” with your chin down',
 ];
+// Offered on alternate steps when body tracking is on.
+const BODY_HINTS = [
+  'one hand high in the air',
+  'both hands up',
+  'lean right in to the camera',
+  'arms spread wide',
+  'shrug your shoulders up to your ears',
+  'lean back, away from the screen',
+  'sway over to one side',
+  'the other hand up, with a grin',
+  'tilt your shoulders like a see-saw',
+  'hands up and mouth wide open',
+];
 
 // ---------------------------------------------------------------- state
 const engine = new AcidEngine();
 const generator = new AcidGenerator();
 const autopilot = new Autopilot();
 const extractor = new FeatureExtractor();
+const body = new BodyExtractor();
 let mapper = new ExpressionMapper();
 let tracker = null;
 
@@ -46,6 +61,9 @@ const S = {
   features: null,
   featT: -1e9,
   landmarks: null,
+  bodyLm: null,
+  faceSeen: false,
+  bodySeen: false,
   // sequencer display
   step: -1,
   playing: null, // { pattern, drums, info } currently sounding
@@ -105,7 +123,13 @@ function fmt(id, norm) {
 const featEls = [];
 function buildFeatures() {
   const host = $('#features');
-  for (const f of FEATURES) {
+  for (const f of INPUTS) {
+    if (f.source === 'body' && !host.querySelector('.feat-title')) {
+      const t = document.createElement('div');
+      t.className = 'feat-title';
+      t.textContent = 'Body';
+      host.append(t);
+    }
     const row = document.createElement('div');
     row.className = 'feat';
     row.innerHTML = `<span>${f.label}</span><div class="track"><div class="fill"></div></div>`;
@@ -205,6 +229,7 @@ async function startCamera() {
     tracker.on('frame', onFrame);
     tracker.start();
     setPill(status, 'looking for a face');
+    if ($('#chk-body').checked) setBodyTracking(true);
   } catch (err) {
     console.error(err);
     tracker = null;
@@ -214,13 +239,35 @@ async function startCamera() {
   }
 }
 
+async function setBodyTracking(on) {
+  if (!tracker || tracker.simulated) return;
+  if (!on) { tracker.disableBody(); return; }
+  try {
+    await tracker.enableBody();
+  } catch (err) {
+    console.error(err);
+    $('#chk-body').checked = false;
+    toast(`Body tracking unavailable (${err.message})`, 8000);
+  }
+}
+
+/** One tracker frame -> the combined input vector (face features, then body features). */
 function onFrame(frame) {
   S.landmarks = frame.present ? frame.landmarks : null;
+  const bodyOn = $('#chk-body').checked;
+  S.bodyLm = bodyOn && frame.body ? frame.body.landmarks : null;
   const f = extractor.process(frame);
-  if (f) {
-    S.features = f;
+  const aspect = frame.width > 0 && frame.height > 0 ? frame.width / frame.height : 4 / 3;
+  const b = bodyOn ? body.process(frame.body, frame.t, aspect) : null;
+  S.faceSeen = !!f;
+  S.bodySeen = !!b;
+  if (f || b) {
+    const all = new Float32Array(INPUT_COUNT);
+    if (f) all.set(f, 0);
+    if (b) all.set(b, FACE_COUNT);
+    S.features = all;
     S.featT = performance.now();
-    learnOnFeatures(f);
+    learnOnFeatures(all);
   } else {
     S.features = null;
   }
@@ -237,7 +284,8 @@ extractor.on('gesture', ({ type }) => {
 
 async function calibrate() {
   if (!tracker) return toast('camera is not running');
-  toast('Relax your face and look at the screen…', 0);
+  toast('Relax your face, sit naturally and look at the screen…', 0);
+  body.captureNeutral(1500);
   try {
     await extractor.captureNeutral(1500);
     toast('Neutral face captured.');
@@ -289,10 +337,12 @@ function startGuided() {
   stopLearn();
   const fresh = mapper.sampleCount === 0;
   const steps = [];
-  steps.push({ kind: 'neutral', title: 'Relax', hint: 'Neutral, relaxed face. Look at the screen.', params: defaultParams(), listen: fresh ? 3.2 : 2, hold: 2, calibrate: fresh });
-  if (fresh) steps.push({ kind: 'stretch', title: 'Warm up', hint: 'Pull your BIGGEST faces: mouth wide, huge grin, brows up and down, pucker, tilt and turn your head. This teaches it your range.', params: defaultParams(), listen: 8, hold: 0 });
+  const withBody = $('#chk-body').checked && tracker.bodyEnabled;
+  const hintFor = (k) => (withBody && k % 2 === 1 ? BODY_HINTS[(k >> 1) % BODY_HINTS.length] : FACE_HINTS[(withBody ? k >> 1 : k) % FACE_HINTS.length]);
+  steps.push({ kind: 'neutral', title: 'Relax', hint: withBody ? 'Neutral face, sitting naturally, hands down. Look at the screen.' : 'Neutral, relaxed face. Look at the screen.', params: defaultParams(), listen: fresh ? 3.2 : 2, hold: 2, calibrate: fresh });
+  if (fresh) steps.push({ kind: 'stretch', title: 'Warm up', hint: 'Pull your BIGGEST faces: mouth wide, huge grin, brows up and down, pucker, tilt and turn your head. This teaches it your range.' + (withBody ? ' Move your body too: lean, sway, shrug, wave your arms.' : ''), params: defaultParams(), listen: 8, hold: 0 });
   const order = SCENES.map((s, i) => ({ s, i })).sort(() => Math.random() - 0.5);
-  order.forEach(({ s }, k) => steps.push({ kind: 'scene', title: s.name, hint: `Pick a face for this sound. Stuck? Try: ${FACE_HINTS[k % FACE_HINTS.length]}.`, params: { ...defaultParams(), ...s.params }, listen: 3.5, hold: 2.5 }));
+  order.forEach(({ s }, k) => steps.push({ kind: 'scene', title: s.name, hint: `Pick a ${withBody ? 'face or pose' : 'face'} for this sound. Stuck? Try: ${hintFor(k)}.`, params: { ...defaultParams(), ...s.params }, listen: 3.5, hold: 2.5 }));
   S.learn = { kind: 'guided', steps, idx: -1, phase: 'listen', t: 0, lastSampleT: 0, counts: [] };
   $('#guide-box').hidden = false;
   $('#btn-guided').textContent = 'Cancel session';
@@ -314,7 +364,7 @@ function advanceGuided() {
   const st = L.steps[L.idx];
   L.phase = 'listen';
   L.t0 = performance.now();
-  if (st.calibrate) setTimeout(() => extractor.captureNeutral(1500).catch(() => {}), 1200);
+  if (st.calibrate) setTimeout(() => { body.captureNeutral(1500); extractor.captureNeutral(1500).catch(() => {}); }, 1200);
 }
 
 function tickGuided() {
@@ -388,12 +438,15 @@ function refreshProfileList(select) {
   if (select) $('#profile-list').value = select;
 }
 
-const profileData = () => ({ format: 'faceacid-profile', version: 1, savedAt: new Date().toISOString(), mapper: mapper.toJSON(), face: extractor.getState() });
+const profileData = () => ({ format: 'faceacid-profile', version: 1, savedAt: new Date().toISOString(), mapper: mapper.toJSON(), face: extractor.getState(), body: body.getState() });
 
 function applyProfile(data) {
   if (!data || data.format !== 'faceacid-profile') throw new Error('not a FaceAcid profile');
   mapper = ExpressionMapper.fromJSON(data.mapper);
   if (data.face) extractor.setState(data.face);
+  if (data.body) body.setState(data.body);
+  // Profiles saved before body tracking existed keep their samples but need a refit.
+  if (!mapper.trained && mapper.sampleCount >= 8) mapper.train({ latentDim: Number($('#latent-dim').value), contrast: Number($('#contrast').value) });
   refreshSampleCount();
   refreshLatentCache();
   $('#train-result').textContent = mapper.trained ? 'loaded trained mapping' : '';
@@ -492,6 +545,7 @@ function computeTarget(dt) {
         setPill(status, 'learned mapping', 'ok');
       } else {
         mapped = defaultMap(S.features);
+        if (S.bodySeen) defaultBodyMap(mapped, S.features.subarray(FACE_COUNT));
         S.latent = null;
         S.confidence = 1;
         setPill(status, $('#map-source').value === 'learned' ? 'not trained — built-in mapping' : 'built-in mapping', 'ok');
@@ -560,9 +614,10 @@ function frame(now) {
 
   const here = faceHere();
   if (tracker) {
-    drawMesh($('#mesh'), $('#video'), S.landmarks, $('#chk-mesh').checked);
+    drawMesh($('#mesh'), $('#video'), S.landmarks, $('#chk-mesh').checked, S.bodyLm);
     const fps = tracker.fps ? ` · ${Math.round(tracker.fps)} fps` : '';
-    setPill($('#face-status'), here ? `tracking${extractor.calibrated ? '' : ' (uncalibrated)'}${fps}` : 'no face', here ? 'ok' : 'warn');
+    const who = S.faceSeen && S.bodySeen ? 'face + body' : S.bodySeen ? 'body only' : 'face';
+    setPill($('#face-status'), here ? `${who}${extractor.calibrated ? '' : ' (uncalibrated)'}${fps}` : 'nobody in view', here ? 'ok' : 'warn');
   }
   const f = S.features;
   for (let i = 0; i < featEls.length; i++) {
@@ -610,6 +665,7 @@ function wire() {
   $('#volume').addEventListener('input', (e) => engine.setVolume(Number(e.target.value)));
 
   $('#btn-calibrate').addEventListener('click', calibrate);
+  $('#chk-body').addEventListener('change', (e) => setBodyTracking(e.target.checked));
   $('#chk-video').addEventListener('change', (e) => $('#video').classList.toggle('hidden', !e.target.checked));
 
   $('#btn-jump').addEventListener('click', () => autopilot.jump());
@@ -660,7 +716,7 @@ requestAnimationFrame(frame);
 
 // handy for poking at things from the console
 window.faceacid = {
-  S, engine, generator, autopilot, extractor,
+  S, engine, generator, autopilot, extractor, body,
   get mapper() { return mapper; },
   get tracker() { return tracker; },
   /** Testing without a camera: feed frames by hand ({present, t, blendshapes, pose, landmarks}). */

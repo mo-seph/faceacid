@@ -36,10 +36,13 @@
 
 import { PARAMS, PARAM_IDS, paramsToVector } from '../params.js';
 import { FEATURE_COUNT } from '../face/feature-names.js';
+import { INPUT_COUNT } from '../inputs.js';
 import { jacobiEigen, solveSPD, matTmul } from './linalg.js';
 import { defaultMap } from './default-map.js';
 
-const D = FEATURE_COUNT;
+// Inputs are face features followed by body features. Vectors that only carry
+// the face part (older profiles, body tracking off) are zero-padded.
+const D = INPUT_COUNT;
 const P = PARAMS.length;
 const MAX_SAMPLES = 20000;     // reservoir cap for stored samples
 const MAX_FIT = 6000;          // samples used per fit (even subsample above this)
@@ -149,10 +152,10 @@ export class ExpressionMapper {
    * @returns {boolean} true if accepted
    */
   addSample(features, params) {
-    if (!features || features.length < D) return false;
+    if (!features || features.length < FEATURE_COUNT) return false;
     const f = new Float32Array(D);
     for (let i = 0; i < D; i++) {
-      const x = features[i];
+      const x = i < features.length ? features[i] : 0;
       if (typeof x !== 'number' || !Number.isFinite(x)) return false;
       f[i] = x;
     }
@@ -386,7 +389,7 @@ export class ExpressionMapper {
     const M = this._model;
     const x = this._x;
     for (let j = 0; j < D; j++) {
-      const v = features ? features[j] : 0;
+      const v = features && j < features.length ? features[j] : 0;
       x[j] = ((Number.isFinite(v) ? v : 0) - M.mean[j]) / M.std[j];
     }
     for (let t = 0; t < M.k; t++) {

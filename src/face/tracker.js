@@ -235,7 +235,70 @@ export class FaceTracker {
       this._landmarker?.close();
     } catch {}
     this._landmarker = null;
+    this.disableBody();
     this._ready = false;
+  }
+
+  // ---- optional body posture (MediaPipe Pose Landmarker) -------------------
+
+  /** True while frames carry `body`. */
+  get bodyEnabled() {
+    return !!this._pose;
+  }
+
+  /**
+   * Load the pose model and start adding `frame.body = { landmarks, t }` to
+   * every frame (33 landmarks, normalised un-mirrored image coords, each with
+   * `visibility`), or `null` when no body is seen. Pose runs on alternate
+   * video frames to keep the face rate up. Call after init().
+   */
+  async enableBody() {
+    if (this._pose) return;
+    if (!this._vision || !this._fileset) throw err('model-load', 'enableBody() needs init() first');
+    const url = new URL('../../vendor/models/pose_landmarker_lite.task', import.meta.url).href;
+    let last;
+    for (const delegate of this.delegate === 'CPU' ? ['CPU'] : ['GPU', 'CPU']) {
+      try {
+        this._pose = await this._vision.PoseLandmarker.createFromOptions(this._fileset, {
+          baseOptions: { modelAssetPath: url, delegate },
+          runningMode: 'VIDEO',
+          numPoses: 1,
+        });
+        this._bodyTick = 0;
+        this._bodyErrors = 0;
+        this._lastBody = null;
+        return;
+      } catch (e) {
+        last = e;
+        console.warn(`PoseLandmarker (${delegate}) failed to initialise:`, e);
+      }
+    }
+    throw err('model-load', 'Failed to load the pose model — run `npm run fetch-vendor`', last);
+  }
+
+  disableBody() {
+    try {
+      this._pose?.close();
+    } catch {}
+    this._pose = null;
+    this._lastBody = null;
+  }
+
+  _detectBody(v, ts, now) {
+    if (!this._pose) return null;
+    if (this._bodyTick++ % 2 === 1) return this._lastBody;
+    try {
+      const res = this._pose.detectForVideo(v, ts);
+      const lms = res?.landmarks?.[0];
+      this._lastBody = lms && lms.length
+        ? { landmarks: lms.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility ?? 1 })), t: now }
+        : null;
+      this._bodyErrors = 0;
+    } catch (e) {
+      console.warn('pose detectForVideo failed:', e);
+      if (++this._bodyErrors >= 5) this.disableBody();
+    }
+    return this._lastBody;
   }
 
   _schedule() {
@@ -280,7 +343,9 @@ export class FaceTracker {
       this._fps = this._fps ? this._fps + 0.1 * (inst - this._fps) : inst;
     }
     this._lastProcT = now;
-    this._emit('frame', this._toFrame(res, now, v.videoWidth, v.videoHeight));
+    const frame = this._toFrame(res, now, v.videoWidth, v.videoHeight);
+    frame.body = this._detectBody(v, ts, now);
+    this._emit('frame', frame);
   }
 
   _onDetectError(e) {

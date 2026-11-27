@@ -41,7 +41,7 @@
 
   <main>
     <section id="col-face" class="panel">
-      <h2>Face <span id="face-status" class="pill">camera off</span></h2>
+      <h2>Face + body <span id="face-status" class="pill">camera off</span></h2>
       <div id="video-wrap">
         <video id="video" playsinline muted></video>
         <canvas id="mesh"></canvas>
@@ -50,6 +50,7 @@
         <button id="btn-calibrate" title="C — relax your face first">Calibrate neutral</button>
         <label class="check"><input id="chk-video" type="checkbox" checked> video</label>
         <label class="check"><input id="chk-mesh" type="checkbox" checked> mesh</label>
+        <label class="check" title="Track shoulders, lean and hands as well as the face"><input id="chk-body" type="checkbox" checked> body</label>
       </div>
       <div id="features"></div>
       <h3>Profile</h3>
@@ -92,7 +93,7 @@
 
       <div class="mode-pane" data-pane="learn" hidden>
         <h2>Learn</h2>
-        <p>Teach it which face goes with which sound. Samples: <b id="sample-count">0</b></p>
+        <p>Teach it which face or posture goes with which sound. Samples: <b id="sample-count">0</b></p>
         <div id="guide-box" hidden>
           <div id="guide-step"></div>
           <div id="guide-title"></div>
@@ -121,7 +122,7 @@
 
       <div class="mode-pane" data-pane="respond" hidden>
         <h2>Respond</h2>
-        <p>Your face plays the machine. <span id="respond-status" class="pill">–</span></p>
+        <p>Your face and body play the machine. <span id="respond-status" class="pill">–</span></p>
         <div class="row">
           <label>Mapping <select id="map-source">
             <option value="auto">Learned if trained</option>
@@ -135,7 +136,7 @@
         <label class="check"><input id="chk-ghost" type="checkbox" checked> autopilot takes over when nobody is there</label>
         <div class="meter"><span>confidence</span><div class="progress"><div id="conf-bar"></div></div></div>
         <canvas class="latent" id="latent-respond" width="320" height="260"></canvas>
-        <p class="fine">Dots are learned faces in expression space, coloured by cutoff. The ring is you.</p>
+        <p class="fine">Dots are learned faces and postures in expression space, coloured by cutoff. The ring is you.</p>
       </div>
 
       <div id="toast"></div>

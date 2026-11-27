@@ -186,6 +186,18 @@ gracefully (confidence falls with distance from training data; outputs stay
 in 0..1, never NaN). `defaultMap` gives an instantly playable mapping with no
 training (jaw → cutoff, smile → resonance, brows → envMod, etc.).
 
+## 4b. Body — `src/body/`, `src/inputs.js`
+
+`FaceTracker.enableBody()` loads MediaPipe Pose Landmarker (lite) and adds
+`frame.body = { landmarks, t } | null` to each frame (33 landmarks,
+un-mirrored, with `visibility`; detected on alternate frames).
+`BodyExtractor.process(frame.body, t, aspect)` returns
+`Float32Array(BODY_COUNT)` in the order of `body-feature-names.js`, or null.
+The mapper's input is the concatenation described by `src/inputs.js`
+(`INPUT_COUNT` = face features then body features); vectors holding only the
+face part are zero-padded, so face-only profiles and body-off sessions work.
+`defaultBodyMap(params, bodyFeatures)` layers a built-in body mapping on `defaultMap`.
+
 ## 5. App — `index.html`, `src/main.js`, `src/ui/` (owner: main thread)
 
 Modes (free / learn / respond), wiring, profiles, visuals.

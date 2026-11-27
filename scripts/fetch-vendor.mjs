@@ -21,6 +21,9 @@ const CDN = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VE
 const MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 
+const POSE_MODEL_URL =
+  'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+
 /** [url, destination relative to project root, expected size (bytes) or null, min size] */
 const FILES = [
   [`${CDN}/vision_bundle.mjs`, 'vendor/mediapipe/vision_bundle.mjs', 136993],
@@ -29,6 +32,7 @@ const FILES = [
   [`${CDN}/wasm/vision_wasm_nosimd_internal.js`, 'vendor/mediapipe/wasm/vision_wasm_nosimd_internal.js', 321847],
   [`${CDN}/wasm/vision_wasm_nosimd_internal.wasm`, 'vendor/mediapipe/wasm/vision_wasm_nosimd_internal.wasm', 10481398],
   [MODEL_URL, 'vendor/models/face_landmarker.task', null, 1_000_000],
+  [POSE_MODEL_URL, 'vendor/models/pose_landmarker_lite.task', null, 1_000_000],
 ];
 
 const force = process.argv.includes('--force');
@@ -68,9 +72,9 @@ try {
   for (const f of FILES) await fetchOne(f);
   await fs.writeFile(
     path.join(root, 'vendor/VERSION.json'),
-    JSON.stringify({ '@mediapipe/tasks-vision': MEDIAPIPE_VERSION, model: MODEL_URL }, null, 2) + '\n',
+    JSON.stringify({ '@mediapipe/tasks-vision': MEDIAPIPE_VERSION, model: MODEL_URL, poseModel: POSE_MODEL_URL }, null, 2) + '\n',
   );
-  console.log(`done: @mediapipe/tasks-vision@${MEDIAPIPE_VERSION} + face_landmarker.task in vendor/`);
+  console.log(`done: @mediapipe/tasks-vision@${MEDIAPIPE_VERSION} + face and pose models in vendor/`);
 } catch (e) {
   console.error(`fetch-vendor failed: ${e.message}`);
   process.exit(1);

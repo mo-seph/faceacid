@@ -52,6 +52,7 @@ label.slider input { width: 100%; display: block; }
 
 #features { margin-top: 8px; display: grid; gap: 2px; }
 .feat { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 6px; font-size: 10px; color: var(--dim); }
+.feat-title { color: var(--dim); text-transform: uppercase; letter-spacing: 2px; font-size: 10px; margin-top: 6px; border-bottom: 1px solid var(--line); }
 .feat .track { position: relative; height: 7px; background: #24242c; border-radius: 3px; overflow: hidden; }
 .feat .fill { position: absolute; top: 0; bottom: 0; background: var(--acid2); }
 

@@ -103,11 +103,30 @@ export function drawScope(canvas, analyser, bufs, cutoff) {
   ctx.stroke();
 }
 
-export function drawMesh(canvas, video, landmarks, show) {
+const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24]];
+
+export function drawMesh(canvas, video, landmarks, show, body) {
   const w = video.videoWidth || 640, h = video.videoHeight || 480;
   if (canvas.width !== w) { canvas.width = w; canvas.height = h; }
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, w, h);
+  if (body && show) {
+    ctx.strokeStyle = 'rgba(255,230,0,0.8)';
+    ctx.lineWidth = 3;
+    for (const [a, b] of BONES) {
+      const p = body[a], q = body[b];
+      if (!p || !q || (p.visibility ?? 1) < 0.5 || (q.visibility ?? 1) < 0.5) continue;
+      ctx.beginPath();
+      ctx.moveTo(p.x * w, p.y * h);
+      ctx.lineTo(q.x * w, q.y * h);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#ff3d7f';
+    for (const i of [15, 16]) {
+      const p = body[i];
+      if (p && (p.visibility ?? 1) >= 0.5) { ctx.beginPath(); ctx.arc(p.x * w, p.y * h, 7, 0, 6.283); ctx.fill(); }
+    }
+  }
   if (!landmarks || !show) return;
   ctx.fillStyle = 'rgba(157,255,0,0.75)';
   for (let i = 0; i < landmarks.length; i++) {

@@ -48,6 +48,22 @@ have not trained. Options:
 - *Gestures* — brow flash = fill, head shake = new pattern, mouth pop = filter stab.
 - *Autopilot takes over when nobody is there* — it keeps playing between visitors.
 
+## Body posture
+
+With **body** ticked (on by default) it also tracks your upper body with
+MediaPipe Pose and adds eight posture features to what the mapper learns from:
+side-to-side sway, shoulder tilt, leaning in or out, shrug, and the height and
+outward reach of each hand. A guided session then suggests poses as well as
+faces, and any mix works — a sound can be a face, a posture, or both.
+
+- Torso features are relative to your resting posture (captured with the
+  neutral face) and scaled by shoulder width, so distance to the camera does not matter.
+- Hands read as zero when they are down or out of shot.
+- The built-in mapping uses it too: right hand up opens the filter, left hand
+  adds resonance, arms wide adds reverb and delay, leaning in adds drive.
+- Pose runs on alternate video frames; untick **body** if tracking gets slow.
+- Profiles saved before body tracking existed still load; their mapping is refitted.
+
 ## Different people, glasses
 
 - Each person gets a neutral-face baseline (*Calibrate neutral*, or step one of a
