@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FaceAcid</title>
+  <link rel="stylesheet" href="src/ui/style.css">
+</head>
+<body>
+  <div id="overlay">
+    <div class="overlay-card">
+      <svg class="smiley" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="46" fill="#ffe600" stroke="#111" stroke-width="4"/>
+        <ellipse cx="35" cy="38" rx="5" ry="10" fill="#111"/>
+        <ellipse cx="65" cy="38" rx="5" ry="10" fill="#111"/>
+        <path d="M22 56 Q50 92 78 56" fill="none" stroke="#111" stroke-width="5" stroke-linecap="round"/>
+      </svg>
+      <h1>FACE ACID</h1>
+      <p>A squelchy acid machine you play with your face.</p>
+      <button id="btn-begin" class="big">Start</button>
+      <p class="fine">Uses your camera and speakers. Video is processed on this machine only — nothing is uploaded.</p>
+      <p id="overlay-error" class="error"></p>
+    </div>
+  </div>
+
+  <header>
+    <div class="brand">FACE<span>ACID</span></div>
+    <nav id="modes">
+      <button data-mode="free" class="active">1 · Free play</button>
+      <button data-mode="learn">2 · Learn</button>
+      <button data-mode="respond">3 · Respond</button>
+    </nav>
+    <div class="transport">
+      <button id="btn-play" title="Space">■ Stop</button>
+      <label>BPM <input id="tempo" type="range" min="100" max="160" step="1" value="126"><output id="tempo-out">126</output></label>
+      <label>Swing <input id="swing" type="range" min="0" max="0.6" step="0.01" value="0.1"></label>
+      <label>Vol <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+      <button id="btn-rec" title="Record the output to a file">● Rec</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="col-face" class="panel">
+      <h2>Face <span id="face-status" class="pill">camera off</span></h2>
+      <div id="video-wrap">
+        <video id="video" playsinline muted></video>
+        <canvas id="mesh"></canvas>
+      </div>
+      <div class="row">
+        <button id="btn-calibrate" title="C — relax your face first">Calibrate neutral</button>
+        <label class="check"><input id="chk-video" type="checkbox" checked> video</label>
+        <label class="check"><input id="chk-mesh" type="checkbox" checked> mesh</label>
+      </div>
+      <div id="features"></div>
+      <h3>Profile</h3>
+      <div class="row">
+        <input id="profile-name" type="text" placeholder="name" size="10">
+        <button id="btn-profile-save">Save</button>
+      </div>
+      <div class="row">
+        <select id="profile-list"></select>
+        <button id="btn-profile-load">Load</button>
+        <button id="btn-profile-del" title="Delete this saved profile">✕</button>
+      </div>
+      <div class="row">
+        <button id="btn-profile-export">Export…</button>
+        <button id="btn-profile-import">Import…</button>
+        <input id="file-import" type="file" accept="application/json" hidden>
+      </div>
+    </section>
+
+    <section id="col-synth" class="panel">
+      <h2>Machine <span id="info-line" class="pill"></span></h2>
+      <canvas id="scope" width="900" height="120"></canvas>
+      <canvas id="pattern" width="900" height="170"></canvas>
+      <div id="params"></div>
+      <p class="fine">Drag a slider to take it over by hand (it locks 🔒). Click the lock to hand it back.</p>
+    </section>
+
+    <section id="col-mode" class="panel">
+      <div class="mode-pane" data-pane="free">
+        <h2>Free play</h2>
+        <p>The machine drives itself: endless acid lines, drifting through the sound space.</p>
+        <div class="scene">Scene: <b id="scene-name">–</b></div>
+        <div class="row">
+          <button id="btn-jump" title="J">Jump scene</button>
+          <button id="btn-newpat" title="N">New pattern</button>
+          <button id="btn-fill" title="F">Fill</button>
+        </div>
+        <label class="check"><input id="chk-autopilot" type="checkbox" checked> autopilot moves the parameters</label>
+      </div>
+
+      <div class="mode-pane" data-pane="learn" hidden>
+        <h2>Learn</h2>
+        <p>Teach it which face goes with which sound. Samples: <b id="sample-count">0</b></p>
+        <div id="guide-box" hidden>
+          <div id="guide-step"></div>
+          <div id="guide-title"></div>
+          <div id="guide-hint"></div>
+          <div class="progress"><div id="guide-bar"></div></div>
+        </div>
+        <div class="row">
+          <button id="btn-guided" class="primary">Guided session</button>
+          <button id="btn-mirror" title="Sound wanders; you mimic it with your face">Mirror: off</button>
+        </div>
+        <div class="row">
+          <button id="btn-snap" title="S — pair your current face with the current sound">Snapshot (S)</button>
+          <button id="btn-clear">Clear samples</button>
+        </div>
+        <div class="row">
+          <label>Latent dims <select id="latent-dim"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
+          <label>Contrast <input id="contrast" type="range" min="1" max="1.6" step="0.05" value="1.15"></label>
+        </div>
+        <div class="row">
+          <button id="btn-train" class="primary">Train</button>
+          <span id="train-result" class="fine"></span>
+        </div>
+        <canvas class="latent" id="latent-learn" width="320" height="260"></canvas>
+        <p class="fine"><b>Guided:</b> it plays a series of sounds; for each one, pick a face and hold it. <b>Mirror:</b> the sound roams and you act it out. <b>Snapshot:</b> set sliders by hand, pull a face, press S.</p>
+      </div>
+
+      <div class="mode-pane" data-pane="respond" hidden>
+        <h2>Respond</h2>
+        <p>Your face plays the machine. <span id="respond-status" class="pill">–</span></p>
+        <div class="row">
+          <label>Mapping <select id="map-source">
+            <option value="auto">Learned if trained</option>
+            <option value="learned">Learned</option>
+            <option value="default">Built-in</option>
+          </select></label>
+        </div>
+        <label class="slider">Response <span class="fine">snappy ↔ smooth</span><input id="smooth" type="range" min="0.02" max="0.6" step="0.01" value="0.12"></label>
+        <label class="slider">Face control <span class="fine">autopilot ↔ all you</span><input id="intensity" type="range" min="0" max="1" step="0.01" value="1"></label>
+        <label class="check"><input id="chk-gestures" type="checkbox" checked> gestures: brow flash = fill · head shake = new pattern · mouth pop = scene stab</label>
+        <label class="check"><input id="chk-ghost" type="checkbox" checked> autopilot takes over when nobody is there</label>
+        <div class="meter"><span>confidence</span><div class="progress"><div id="conf-bar"></div></div></div>
+        <canvas class="latent" id="latent-respond" width="320" height="260"></canvas>
+        <p class="fine">Dots are learned faces in expression space, coloured by cutoff. The ring is you.</p>
+      </div>
+
+      <div id="toast"></div>
+    </section>
+  </main>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

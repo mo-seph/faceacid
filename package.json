@@ -1,0 +1,12 @@
+{
+  "name": "faceacid",
+  "version": "0.1.0",
+  "description": "Facial-expression-driven acid synth",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/",
+    "fetch-vendor": "node scripts/fetch-vendor.mjs"
+  }
+}
