@@ -90,4 +90,16 @@ canvas.latent { aspect-ratio: 320 / 260; margin-top: 10px; }
 .smiley { width: 130px; animation: bob 0.95s ease-in-out infinite alternate; }
 @keyframes bob { from { transform: rotate(-6deg) scale(0.97); } to { transform: rotate(6deg) scale(1.03); } }
 
-@media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+/* Medium windows: camera on the left; mode controls then the machine on the right. */
+@media (max-width: 1100px) {
+  main { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  #col-face { grid-column: 1; grid-row: 1 / span 2; }
+  #col-mode { grid-column: 2; grid-row: 1; }
+  #col-synth { grid-column: 2; grid-row: 2; }
+}
+/* Narrow windows: one column, with the camera view kept small. */
+@media (max-width: 640px) {
+  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  #col-face, #col-mode, #col-synth { grid-column: 1; grid-row: auto; }
+  #video-wrap { max-width: 320px; margin: 0 auto; }
+}

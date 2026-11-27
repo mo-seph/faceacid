@@ -26,9 +26,9 @@
   <header>
     <div class="brand">FACE<span>ACID</span></div>
     <nav id="modes">
-      <button data-mode="free" class="active">1 · Free play</button>
+      <button data-mode="free">1 · Free play</button>
       <button data-mode="learn">2 · Learn</button>
-      <button data-mode="respond">3 · Respond</button>
+      <button data-mode="respond" class="active">3 · Respond</button>
     </nav>
     <div class="transport">
       <button id="btn-play" title="Space">■ Stop</button>
@@ -79,7 +79,7 @@
     </section>
 
     <section id="col-mode" class="panel">
-      <div class="mode-pane" data-pane="free">
+      <div class="mode-pane" data-pane="free" hidden>
         <h2>Free play</h2>
         <p>The machine drives itself: endless acid lines, drifting through the sound space.</p>
         <div class="scene">Scene: <b id="scene-name">–</b></div>
@@ -120,7 +120,7 @@
         <p class="fine"><b>Guided:</b> it plays a series of sounds; for each one, pick a face and hold it. <b>Mirror:</b> the sound roams and you act it out. <b>Snapshot:</b> set sliders by hand, pull a face, press S.</p>
       </div>
 
-      <div class="mode-pane" data-pane="respond" hidden>
+      <div class="mode-pane" data-pane="respond">
         <h2>Respond</h2>
         <p>Your face and body play the machine. <span id="respond-status" class="pill">–</span></p>
         <div class="row">
@@ -143,6 +143,26 @@
     </section>
   </main>
 
-  <script type="module" src="src/main.js"></script>
+  <script type="module">
+    // Static hosts let browsers cache each file for a while, so just after an
+    // update a page can end up with a mix of old and new modules. Before
+    // starting, revalidate every module the app imports (cheap "not modified"
+    // answers when nothing changed) so they always come from one version.
+    const seen = new Set();
+    async function refresh(url) {
+      if (seen.has(url)) return;
+      seen.add(url);
+      try {
+        const res = await fetch(url, { cache: 'no-cache' });
+        if (!res.ok) return;
+        const src = await res.text();
+        const deps = [...src.matchAll(/(?:from\s*|import\s*\(\s*|new URL\(\s*)['"](\.{1,2}\/[^'"]+\.js)['"]/g)].map((m) => new URL(m[1], url).href);
+        await Promise.all(deps.map(refresh));
+      } catch { /* offline: fall back to whatever is cached */ }
+    }
+    const entry = new URL('src/main.js', location.href).href;
+    await refresh(entry);
+    await import(entry);
+  </script>
 </body>
 </html>

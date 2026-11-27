@@ -19,6 +19,9 @@ is missing, fetch them once with `npm run fetch-vendor`.
 
 ## The three modes
 
+It starts in **Respond**. With nobody in view the autopilot plays, so it sounds
+like free play until someone sits down.
+
 **1 · Free play** — the machine drives itself. The generator writes an endless,
 evolving acid line with drums, and the autopilot glides between named sound
 scenes with sweeps and builds. *Jump scene*, *New pattern* and *Fill* nudge it.

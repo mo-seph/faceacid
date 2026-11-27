@@ -50,7 +50,7 @@ let mapper = new ExpressionMapper();
 let tracker = null;
 
 const S = {
-  mode: 'free',
+  mode: 'respond', // starts here: with nobody in view the autopilot plays, so it still sounds like free play
   started: false,
   cur: defaultParams(),
   target: defaultParams(),
@@ -710,6 +710,8 @@ function wire() {
 
 buildParams();
 buildFeatures();
+// browsers may restore checkbox state on reload: make the video match its box
+$('#video').classList.toggle('hidden', !$('#chk-video').checked);
 refreshProfileList();
 wire();
 requestAnimationFrame(frame);
